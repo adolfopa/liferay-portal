@@ -6,22 +6,28 @@
 package com.liferay.site.admin.web.internal.portlet.action;
 
 import com.liferay.configuration.admin.constants.ConfigurationAdminPortletKeys;
+import com.liferay.portal.configuration.module.configuration.ConfigurationProvider;
+import com.liferay.portal.kernel.language.Language;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.portlet.bridges.mvc.BaseTransactionalMVCActionCommand;
 import com.liferay.portal.kernel.portlet.bridges.mvc.MVCActionCommand;
 import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.service.GroupService;
+import com.liferay.portal.kernel.service.LayoutSetLocalService;
+import com.liferay.portal.kernel.service.LayoutSetPrototypeLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.service.ServiceContextFactory;
 import com.liferay.portal.kernel.service.ServiceContextThreadLocal;
 import com.liferay.portal.kernel.util.ParamUtil;
 import com.liferay.portal.kernel.util.PropertiesParamUtil;
 import com.liferay.portal.kernel.util.UnicodeProperties;
+import com.liferay.site.admin.web.internal.helper.LayoutSetPrototypeLinkHelper;
 import com.liferay.sites.kernel.util.Sites;
 
 import jakarta.portlet.ActionRequest;
 import jakarta.portlet.ActionResponse;
 
+import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
 
@@ -37,6 +43,13 @@ import org.osgi.service.component.annotations.Reference;
 )
 public class EditPagesMVCActionCommand
 	extends BaseTransactionalMVCActionCommand {
+
+	@Activate
+	protected void activate() {
+		_layoutSetPrototypeLinkHelper = new LayoutSetPrototypeLinkHelper(
+			_configurationProvider, _language, _layoutSetLocalService,
+			_layoutSetPrototypeLocalService, _sites);
+	}
 
 	@Override
 	protected void doTransactionalCommand(
@@ -86,15 +99,35 @@ public class EditPagesMVCActionCommand
 		liveGroup = _groupService.updateGroup(
 			liveGroup.getGroupId(), typeSettingsUnicodeProperties.toString());
 
-		ActionUtil.updateLayoutSetPrototypesLinks(
-			actionRequest, liveGroup, false, _sites);
+		_layoutSetPrototypeLinkHelper.updateLayoutSetPrototypesLinks(
+			liveGroup,
+			ParamUtil.getLong(actionRequest, "publicLayoutSetPrototypeId"),
+			ParamUtil.getLong(actionRequest, "privateLayoutSetPrototypeId"),
+			ParamUtil.getBoolean(
+				actionRequest, "publicLayoutSetPrototypeLinkEnabled"),
+			ParamUtil.getBoolean(
+				actionRequest, "privateLayoutSetPrototypeLinkEnabled"));
 	}
+
+	@Reference
+	private ConfigurationProvider _configurationProvider;
 
 	@Reference
 	private GroupLocalService _groupLocalService;
 
 	@Reference
 	private GroupService _groupService;
+
+	@Reference
+	private Language _language;
+
+	@Reference
+	private LayoutSetLocalService _layoutSetLocalService;
+
+	private LayoutSetPrototypeLinkHelper _layoutSetPrototypeLinkHelper;
+
+	@Reference
+	private LayoutSetPrototypeLocalService _layoutSetPrototypeLocalService;
 
 	@Reference
 	private Sites _sites;
